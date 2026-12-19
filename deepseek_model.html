@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>MAV5X · in-tab AI</title>
+<style>
+  :root{
+    --bg:#0a0d14;--fg:#e8ecf4;--dim:#7a849c;--acc:#4ade80;--acc-glow:rgba(74,222,128,.25);
+    --pan:#121826;--pan-2:#0e1420;--brd:#1e2636;--brd-hi:#2a3448;
+    --user:#16301f;--user-brd:#1f4a2e;--code-bg:#0d1117;--code-brd:#21262d;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:14px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;overflow:hidden}
+
+  #sidebar{width:260px;flex-shrink:0;background:var(--pan-2);border-right:1px solid var(--brd);display:flex;flex-direction:column;padding:12px;gap:8px}
+  .brand{font-weight:800;letter-spacing:2.5px;font-size:14px;color:var(--acc);text-shadow:0 0 18px var(--acc-glow);display:flex;align-items:center;gap:8px;padding:6px 8px 14px}
+  .brand::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  #newChat{width:100%;background:var(--pan);color:var(--fg);border:1px solid var(--brd);border-radius:10px;padding:9px 12px;font:inherit;font-weight:600;font-size:13px;cursor:pointer;text-align:left;display:flex;align-items:center;gap:8px;transition:border-color .15s}
+  #newChat:hover{border-color:var(--brd-hi)}
+  #newChat::before{content:"+";color:var(--acc);font-weight:700;font-size:16px;line-height:1}
+  .side-label{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.8px;padding:10px 8px 4px;font-weight:600}
+  #threads{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+  #threads::-webkit-scrollbar{width:6px}
+  #threads::-webkit-scrollbar-thumb{background:var(--brd-hi);border-radius:3px}
+  .thread{padding:8px 10px;border-radius:8px;font-size:13px;color:var(--dim);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid transparent;transition:background .12s,color .12s}
+  .thread:hover{background:var(--pan);color:var(--fg)}
+  .thread.active{background:var(--pan);color:var(--fg);border-color:var(--brd)}
+  #sidebarFooter{border-top:1px solid var(--brd);padding-top:10px}
+  #status{font-size:11px;font-family:var(--mono);letter-spacing:.4px;color:var(--dim);padding:5px 10px;border-radius:999px;border:1px solid var(--brd);background:var(--pan);white-space:nowrap;text-align:center;display:block}
+  #status.ok{color:var(--acc);border-color:var(--user-brd);background:rgba(22,48,31,.5)}
+  #status.err{color:#f87171;border-color:#4a1f1f;background:rgba(60,20,20,.4)}
+
+  #main{flex:1;display:flex;flex-direction:column;min-width:0}
+  header{padding:10px 20px;border-bottom:1px solid var(--brd);display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--bg);z-index:10}
+  .head-selects{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  select{background:var(--pan);color:var(--fg);border:1px solid var(--brd);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;max-width:230px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M0 0l5 6 5-6z' fill='%237a849c'/></svg>");background-repeat:no-repeat;background-position:right 10px center;padding-right:26px;transition:border-color .15s}
+  select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-glow)}
+  #presetSelect{max-width:160px}
+  .temp-wrap{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);cursor:help}
+  input[type=range]{width:90px;padding:0;accent-color:var(--acc);cursor:pointer}
+  #tempVal{font-family:var(--mono);color:var(--acc);min-width:28px;text-align:right}
+  .btn{border:0;border-radius:8px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;transition:transform .12s,box-shadow .15s,opacity .15s}
+  .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .btn-primary{background:linear-gradient(180deg,#5ee98f,#3cc96e);color:#04140a;padding:7px 16px;box-shadow:0 4px 14px var(--acc-glow)}
+  .btn-primary:hover:not(:disabled){transform:translateY(-1px)}
+  .head-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+  #chat{flex:1;overflow-y:auto;padding:24px 0}
+  #chat::-webkit-scrollbar{width:8px}
+  #chat::-webkit-scrollbar-thumb{background:var(--brd-hi);border-radius:4px}
+  .chat-inner{max-width:820px;margin:0 auto;padding:0 24px;display:flex;flex-direction:column;gap:20px}
+  .empty{text-align:center;padding:80px 20px;color:var(--dim)}
+  .empty h2{font-size:22px;font-weight:700;color:var(--fg);margin:0 0 8px}
+
+  .msg{display:flex;gap:14px;animation:rise .22s ease-out;word-wrap:break-word;overflow-wrap:anywhere}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .avatar{width:28px;height:28px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+  .msg.user .avatar{background:var(--user);border:1px solid var(--user-brd);color:var(--acc)}
+  .msg.bot .avatar{background:var(--pan);border:1px solid var(--brd);color:var(--acc)}
+  .msg .content{flex:1;min-width:0;padding-top:3px;white-space:pre-wrap}
+  .msg.user .content{background:var(--pan);border:1px solid var(--brd);border-radius:12px;padding:10px 14px}
+  .content code.inline{background:var(--code-bg);border:1px solid var(--code-brd);border-radius:4px;padding:1px 5px;font-family:var(--mono);font-size:.9em}
+  .content pre{background:var(--code-bg);border:1px solid var(--code-brd);border-radius:10px;padding:14px 16px;margin:10px 0;overflow-x:auto;position:relative}
+  .content pre code{font-family:var(--mono);font-size:.88em;line-height:1.55;color:#e6edf3}
+  .content pre .copy-code{position:absolute;top:8px;right:8px;background:var(--pan);color:var(--dim);border:1px solid var(--brd);border-radius:6px;padding:3px 9px;font-size:11px;font-family:var(--mono);cursor:pointer;opacity:0;transition:opacity .15s}
+  .content pre:hover .copy-code{opacity:1}
+  .content pre .copy-code:hover{color:var(--acc)}
+  .meta{font-size:11px;color:var(--dim);font-family:var(--mono);margin-top:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .meta .regen{background:none;border:0;color:var(--dim);font:inherit;cursor:pointer;padding:0;text-decoration:underline dotted}
+  .meta .regen:hover{color:var(--acc)}
+
+  footer{padding:0 0 18px;background:linear-gradient(180deg,transparent,var(--bg) 30%)}
+  .composer{max-width:820px;margin:0 auto;padding:10px 10px 10px 16px;display:flex;gap:10px;align-items:flex-end;background:var(--pan);border:1px solid var(--brd);border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,.3);transition:border-color .15s}
+  .composer:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-glow),0 4px 24px rgba(0,0,0,.3)}
+  #input{flex:1;background:transparent;color:var(--fg);border:0;padding:8px 0;font:inherit;resize:none;min-height:24px;max-height:180px;line-height:1.5;outline:none}
+  #input::placeholder{color:var(--dim)}
+  #send{width:34px;height:34px;padding:0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  #stop{display:none;width:34px;height:34px;padding:0;border-radius:10px;background:rgba(248,113,113,.12);color:#f87171;border:1px solid #4a1f1f;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+  #stop.visible{display:flex}
+
+  .err-banner{background:rgba(248,113,113,.1);border:1px solid #4a1f1f;color:#f87171;padding:12px 16px;border-radius:10px;font-family:var(--mono);font-size:12px;white-space:pre-wrap;line-height:1.5}
+  .err-banner b{color:#fca5a5}
+
+  @media (max-width:820px){
+    #sidebar{display:none}
+    .chat-inner,.composer{padding-left:14px;padding-right:14px}
+    header{padding:8px 14px;gap:8px}
+    select{max-width:140px;font-size:12px}
+    #presetSelect{max-width:110px}
+  }
+</style>
+</head>
+<body>
+
+<aside id="sidebar">
+  <div class="brand">MAV5X//CORE</div>
+  <button id="newChat">New chat</button>
+  <div class="side-label">Conversations</div>
+  <div id="threads"></div>
+  <div id="sidebarFooter"><span id="status">KERNEL OFFLINE</span></div>
+</aside>
+
+<div id="main">
+  <header>
+    <div class="head-selects">
+      <select id="modelSelect" title="Model — weights download once, then cached in browser">
+        <option value="Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">Qwen2.5-Coder 1.5B · ~1.0 GB</option>
+        <option value="Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC">Qwen2.5-Coder 7B · ~4.6 GB</option>
+        <option value="Llama-3.2-3B-Instruct-q4f16_1-MLC">Llama 3.2 3B · ~2.1 GB</option>
+        <option value="Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC">Hermes 2 Pro 8B · ~4.9 GB</option>
+        <option value="Hermes-3-Llama-3.1-8B-q4f16_1-MLC">Hermes 3 8B · ~5.2 GB</option>
+      </select>
+      <select id="presetSelect" title="System prompt preset">
+        <option value="coder">Preset: Terse Coder</option>
+        <option value="explain">Preset: Explain</option>
+        <option value="review">Preset: Code Review</option>
+        <option value="debug">Preset: Debugger</option>
+        <option value="custom">Preset: Custom…</option>
+      </select>
+    </div>
+    <div class="head-right">
+      <label class="temp-wrap" title="Higher temp = less repetitive">temp
+        <input type="range" id="temp" min="0" max="1.5" step="0.05" value="0.9">
+        <span id="tempVal">0.9</span>
+      </label>
+      <button id="bootBtn" class="btn btn-primary">Start Kernel</button>
+    </div>
+  </header>
+
+  <main id="chat">
+    <div class="chat-inner" id="chatInner">
+      <div class="empty" id="emptyState">
+        <h2>What are we building?</h2>
+        <p>Start the kernel, pick a model, and ask away.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="Ask MAV5X anything… (Enter to send)"></textarea>
+      <button id="send" class="btn btn-primary" title="Send">↑</button>
+      <button id="stop" class="btn" title="Stop">■</button>
+    </div>
+  </footer>
+</div>
+
+<script type="module">
+(async function main(){
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const log = (...a) => console.log("[MAV5X]", ...a);
+  const setStatus = (t, cls) => { $("status").textContent = t; $("status").className = cls || ""; };
+
+  // ---- visible error banner ----
+  function showError(msg){
+    console.error("[MAV5X ERROR]", msg);
+    const inner = $("chatInner");
+    const d = document.createElement("div");
+    d.className = "err-banner";
+    d.innerHTML = "<b>Error:</b>\n" + String(msg);
+    inner.prepend(d);
+    $("chat").scrollTop = 0;
+  }
+
+  // ---- temperature ----
+  $("temp").oninput = e => $("tempVal").textContent = e.target.value;
+
+  // ---- presets ----
+  const PRESETS = {
+    coder: "You are MAV5X, a terse engineering assistant running locally on the user's machine. Answer with code first and minimal prose. Do not add preambles, disclaimers, or filler. If the user asks a coding question, give a complete, runnable snippet. The user is a technical adult.",
+    explain: "You are MAV5X, a patient engineering tutor. Explain concepts clearly, step by step, with small concrete examples. Assume the user is technical but new to this specific topic.",
+    review: "You are MAV5X, a senior code reviewer. Point out bugs, security issues, performance problems, and readability concerns in that order. Be specific with line references and concrete fixes.",
+    debug: "You are MAV5X, a debugging assistant. Given an error or broken code, identify the root cause first, then give the minimal fix. If you need more information, say exactly what you need.",
+    custom: ""
+  };
+  let systemPrompt = PRESETS.coder, customPrompt = "";
+  $("presetSelect").onchange = () => {
+    const v = $("presetSelect").value;
+    if (v === "custom"){
+      const p = prompt("System prompt:", customPrompt || PRESETS.coder);
+      if (p !== null){ customPrompt = p; systemPrompt = p; }
+      else { $("presetSelect").value = "coder"; systemPrompt = PRESETS.coder; }
+    } else systemPrompt = PRESETS[v];
+  };
+
+  // ---- state ----
+  let webllm = null;
+  let engine = null;
+  let busy = false;
+  let abortController = null;
+  let threads = [];
+  let activeThread = null;
+
+  // ---- WebGPU check ----
+  async function checkGPU(){
+    if (!("gpu" in navigator)) return "WebGPU is not exposed by this browser. Use a recent Chrome/Brave/Chromium or Firefox.";
+    let a;
+    try { a = await navigator.gpu.requestAdapter({ powerPreference:"high-performance" }); }
+    catch(e){ return "requestAdapter threw: " + (e.message || e); }
+    if (!a) return "No WebGPU adapter. On Linux + Intel: open chrome://flags, enable #enable-vulkan and #force-enable-webgpu-interop, relaunch, then reload this page.";
+    return null;
+  }
+
+  // ---- lazy CDN load with fallbacks ----
+  async function loadWebLLM(){
+    const urls = [
+      "https://esm.run/@mlc-ai/web-llm",
+      "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm",
+      "https://unpkg.com/@mlc-ai/web-llm?module"
+    ];
+    const errs = [];
+    for (const u of urls){
+      try {
+        log("loading web-llm from", u);
+        const mod = await import(u);
+        if (mod && (mod.CreateMLCEngine || mod.default?.CreateMLCEngine)) {
+          log("web-llm loaded from", u);
+          return mod;
+        }
+        errs.push(u + " → module has no CreateMLCEngine");
+      } catch(e){
+        errs.push(u + " → " + (e.message || e));
+      }
+    }
+    throw new Error("Could not load web-llm from any CDN:\n" + errs.join("\n"));
+  }
+
+  // ---- boot ----
+  $("bootBtn").onclick = async () => {
+    if (engine) return;
+    $("bootBtn").disabled = true;
+    setStatus("BOOTING…");
+
+    const gpuErr = await checkGPU();
+    if (gpuErr){
+      showError(gpuErr);
+      setStatus("GPU ERROR", "err");
+      $("bootBtn").disabled = false;
+      return;
+    }
+
+    try {
+      if (!webllm) webllm = await loadWebLLM();
+    } catch(e){
+      showError(e.message || String(e));
+      setStatus("LIB ERROR", "err");
+      $("bootBtn").disabled = false;
+      return;
+    }
+
+    const modelId = $("modelSelect").value;
+    setStatus("LOADING 0%");
+    try {
+      const Create = webllm.CreateMLCEngine || webllm.default?.CreateMLCEngine;
+      engine = await Create(modelId, {
+        initProgressCallback: r => setStatus("LOADING " + Math.round((r.progress||0)*100) + "%")
+      });
+    } catch(e){
+      showError("Engine failed to load model " + modelId + ":\n" + (e.message || e));
+      setStatus("LOAD FAILED", "err");
+      $("bootBtn").disabled = false;
+      return;
+    }
+
+    setStatus("KERNEL ONLINE", "ok");
+    $("bootBtn").textContent = "Online";
+    log("kernel online");
+  };
+
+  // ---- threads ----
+  function uid(){
+    try {
+      if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+    } catch(e){}
+    return "t" + Date.now() + Math.random().toString(36).slice(2);
+  }
+  function newThread(){
+    const t = { id: uid(), title: "New chat", messages: [], createdAt: Date.now() };
+    threads.unshift(t);
+    activeThread = t;
+    renderThreads();
+    renderChat();
+  }
+  function titleFor(text){
+    return text.length > 42 ? text.slice(0,42).trim() + "…" : text;
+  }
+  function renderThreads(){
+    const el = $("threads");
+    el.innerHTML = "";
+    for (const t of threads){
+      const d = document.createElement("div");
+      d.className = "thread" + (t === activeThread ? " active" : "");
+      d.textContent = t.title;
+      d.title = t.title;
+      d.onclick = () => { if (busy) return; activeThread = t; renderThreads(); renderChat(); };
+      el.appendChild(d);
+    }
+  }
+  function renderChat(){
+    const inner = $("chatInner");
+    inner.innerHTML = "";
+    if (!activeThread || !activeThread.messages.length){
+      inner.innerHTML = '<div class="empty"><h2>What are we building?</h2><p>Start the kernel, pick a model, and ask away.</p></div>';
+      return;
+    }
+    for (const m of activeThread.messages) inner.appendChild(buildMsgEl(m));
+    scrollBottom();
+  }
+  function scrollBottom(){ $("chat").scrollTop = $("chat").scrollHeight; }
+
+  // ---- rendering ----
+  function escapeHTML(s){
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+  function renderContent(text){
+    const parts = [];
+    const re = /```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g;
+    let last = 0, m;
+    while ((m = re.exec(text))){
+      if (m.index > last) parts.push({ type:"text", value:text.slice(last, m.index) });
+      parts.push({ type:"code", value:m[2].replace(/\n$/,"") });
+      last = re.lastIndex;
+    }
+    if (last < text.length) parts.push({ type:"text", value:text.slice(last) });
+
+    const frag = document.createDocumentFragment();
+    for (const p of parts){
+      if (p.type === "text"){
+        const span = document.createElement("span");
+        span.style.whiteSpace = "pre-wrap";
+        span.innerHTML = escapeHTML(p.value).replace(/`([^`]+)`/g, '<code class="inline">$1</code>');
+        frag.appendChild(span);
+      } else {
+        const pre = document.createElement("pre");
+        const code = document.createElement("code");
+        code.textContent = p.value;
+        pre.appendChild(code);
+        const copy = document.createElement("button");
+        copy.className = "copy-code";
+        copy.textContent = "copy";
+        copy.onclick = async () => {
+          try { await navigator.clipboard.writeText(p.value); copy.textContent = "copied"; }
+          catch { copy.textContent = "failed"; }
+          setTimeout(() => copy.textContent = "copy", 1200);
+        };
+        pre.appendChild(copy);
+        frag.appendChild(pre);
+      }
+    }
+    return frag;
+  }
+  function buildMsgEl(m){
+    const wrap = document.createElement("div");
+    wrap.className = "msg " + (m.role === "user" ? "user" : "bot");
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = m.role === "user" ? "U" : "M";
+    const content = document.createElement("div");
+    content.className = "content";
+    if (m.role === "user") content.textContent = m.content;
+    else if (m.content) content.appendChild(renderContent(m.content));
+    wrap.appendChild(avatar);
+    wrap.appendChild(content);
+    if (m.role === "assistant" && m.content){
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      if (m.usage) meta.textContent = `${m.usage.prompt_tokens} → ${m.usage.completion_tokens} tok`;
+      const regen = document.createElement("button");
+      regen.className = "regen";
+      regen.textContent = "↻ regenerate";
+      regen.onclick = () => regenerate(m);
+      meta.appendChild(regen);
+      content.appendChild(meta);
+    }
+    return wrap;
+  }
+
+  // ---- send / stream ----
+  async function send(){
+    if (!engine){ showError("Kernel offline — press Start Kernel first."); return; }
+    if (busy) return;
+    const text = $("input").value.trim();
+    if (!text) return;
+    if (!activeThread) newThread();
+
+    $("input").value = "";
+    $("input").style.height = "auto";
+
+    const userMsg = { role:"user", content:text };
+    activeThread.messages.push(userMsg);
+    if (activeThread.messages.filter(m => m.role === "user").length === 1){
+      activeThread.title = titleFor(text);
+      renderThreads();
+    }
+
+    const inner = $("chatInner");
+    const empty = inner.querySelector(".empty");
+    if (empty) inner.innerHTML = "";
+    inner.appendChild(buildMsgEl(userMsg));
+    scrollBottom();
+
+    busy = true;
+    $("send").disabled = true;
+    $("stop").classList.add("visible");
+    await streamAssistant();
+  }
+
+  async function streamAssistant(){
+    const inner = $("chatInner");
+    const msg = { role:"assistant", content:"" };
+    activeThread.messages.push(msg);
+
+    const el = buildMsgEl(msg);
+    const content = el.querySelector(".content");
+    inner.appendChild(el);
+    scrollBottom();
+
+    abortController = new AbortController();
+    let out = "", usage = null, lastRender = 0;
+
+    const apiMessages = [
+      { role:"system", content:systemPrompt },
+      ...activeThread.messages.filter(m => m !== msg).slice(-16).map(m => ({ role:m.role, content:m.content }))
+    ];
+
+    try {
+      const chunks = await engine.chat.completions.create({
+        messages: apiMessages,
+        temperature: parseFloat($("temp").value),
+        top_p: 0.95,
+        stream: true,
+        stream_options: { include_usage: true },
+        signal: abortController.signal
+      });
+      for await (const c of chunks){
+        out += c.choices[0]?.delta?.content || "";
+        if (c.usage) usage = c.usage;
+        const now = performance.now();
+        if (now - lastRender > 33){
+          content.innerHTML = "";
+          content.appendChild(renderContent(out));
+          scrollBottom();
+          lastRender = now;
+        }
+      }
+    } catch(e){
+      if (e.name === "AbortError") out += "\n[stopped]";
+      else out += "\n[error: " + (e.message || e) + "]";
+    }
+
+    content.innerHTML = "";
+    content.appendChild(renderContent(out));
+    msg.content = out;
+    msg.usage = usage ? { prompt_tokens:usage.prompt_tokens, completion_tokens:usage.completion_tokens } : null;
+    const parent = el.parentNode;
+    if (parent) parent.replaceChild(buildMsgEl(msg), el);
+
+    scrollBottom();
+    busy = false;
+    $("send").disabled = false;
+    $("stop").classList.remove("visible");
+    abortController = null;
+  }
+
+  async function regenerate(msg){
+    if (busy || !engine) return;
+    const t = activeThread;
+    const idx = t.messages.indexOf(msg);
+    if (idx === -1) return;
+    t.messages.splice(idx);
+    renderChat();
+    busy = true; $("send").disabled = true; $("stop").classList.add("visible");
+    await streamAssistant();
+  }
+
+  // ---- wiring ----
+  $("send").onclick = send;
+  $("input").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); send(); }
+  });
+  $("stop").onclick = () => { if (abortController) abortController.abort(); };
+  $("newChat").onclick = () => { if (!busy) newThread(); };
+
+  $("input").addEventListener("input", () => {
+    const ta = $("input");
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 180) + "px";
+  });
+
+  document.body.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("dragging"); });
+  document.body.addEventListener("dragleave", e => { if (e.relatedTarget === null) document.body.classList.remove("dragging"); });
+  document.body.addEventListener("drop", async e => {
+    e.preventDefault();
+    document.body.classList.remove("dragging");
+    const texts = [];
+    for (const f of e.dataTransfer.files){
+      if (f.size < 200000) texts.push(`--- FILE: ${f.name} ---\n${await f.text()}`);
+    }
+    if (texts.length){
+      $("input").value += ($("input").value ? "\n\n" : "") + texts.join("\n\n");
+      $("input").dispatchEvent(new Event("input"));
+    }
+  });
+
+  // ---- boot ----
+  try { newThread(); }
+  catch(e){
+    console.warn("newThread failed:", e);
+    threads = [{ id:"t0", title:"New chat", messages:[], createdAt:Date.now() }];
+    activeThread = threads[0];
+    renderThreads();
+    renderChat();
+  }
+
+  window.addEventListener("error", ev => {
+    console.error("[MAV5X uncaught]", ev.error || ev.message);
+  });
+})();
+</script>
+</body>
+</html>
